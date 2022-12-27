@@ -1178,5 +1178,5 @@ function debug(...args) {
         login_reload(wanted);
     }
 
-    window.onload = boot;
+    boot();
 })(window.console);
