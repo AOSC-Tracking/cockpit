@@ -247,7 +247,7 @@ class DBusChannel(Channel):
         try:
             self.bus.attach_event(None, 0)
         except OSError as err:
-            if err.errno != errno.EBUSY:
+            if err.errno not in (errno.EBUSY, errno.EINVAL):
                 raise
 
         # This needs to be a fair mutex so that outgoing messages don't
@@ -256,12 +256,18 @@ class DBusChannel(Channel):
 
         if self.name is not None:
             async def get_ready() -> None:
-                async with self.watch_processing_lock:
-                    await self.setup_name_owner_tracking()
-                    if self.owner:
-                        self.ready(unique_name=self.owner)
-                    else:
-                        self.close({'problem': 'not-found'})
+                try:
+                    async with self.watch_processing_lock:
+                        await self.setup_name_owner_tracking()
+                        if self.owner:
+                            self.ready(unique_name=self.owner)
+                        else:
+                            self.close({'problem': 'not-found'})
+                except Exception as exc:
+                    # If setup fails (e.g., due to timing issues with bus state),
+                    # close the channel gracefully instead of leaving the task hanging
+                    logger.debug('Failed to setup D-Bus channel for %s: %s', self.name, exc)
+                    self.close({'problem': 'protocol-error', 'message': str(exc)})
             self.create_task(get_ready())
         else:
             self.ready()
