@@ -48,7 +48,6 @@ Makefile.in
 /compile_commands.json
 /config.*
 /configure
-/dist/
 /frob-websocket
 /lcov/
 /metafile.json
